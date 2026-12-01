@@ -453,6 +453,87 @@ describe("bundle", () => {
   });
 });
 
+describe("bundle with several entries (shared chunks)", () => {
+  const SHARED = `export const shared = (s: string): string => "shared:" + s + "MARK_SHARED".slice(99);\n`;
+  const project = () =>
+    filesOf({
+      "/src/shared.ts": SHARED,
+      "/src/page-a.ts": `import { shared } from "./shared.js";\nexport const a = shared("a") + "MARK_A".slice(99);\n`,
+      "/src/page-b.ts": `import { shared } from "./shared.js";\nexport const b = shared("b") + "MARK_B".slice(99);\n`,
+      "/src/page-c.ts": `import { shared } from "./shared.js";\nexport const c = shared("c") + "MARK_C".slice(99);\n`,
+    });
+
+  /** Imports output `name`, its relative imports of the other outputs turned into data: URLs. */
+  async function runFiles(files: { path: string; code: string }[], name: string) {
+    const urlOf = (path: string): string => {
+      const file = files.find((f) => f.path === path);
+      if (!file) throw new Error(`no output ${path}`);
+      const code = file.code
+        .replace(/\/\/# sourceMappingURL=\S+/, "")
+        .replace(/from "\.\/([^"]+)"/g, (_, p: string) => `from "${urlOf(p)}"`);
+      return `data:text/javascript;base64,${btoa(code)}`;
+    };
+    return import(/* @vite-ignore */ urlOf(name));
+  }
+
+  it("returns the entry files plus shared chunks, with relative imports between them", async () => {
+    const files = await project();
+    const r = await bundle({
+      esbuild,
+      files,
+      entries: {
+        "page-a": "/src/page-a.ts",
+        "page-b": "/src/page-b.ts",
+        "page-c": "/src/page-c.ts",
+      },
+    });
+    const entries = r.files.filter((f) => f.entry);
+    const chunks = r.files.filter((f) => !f.entry);
+    expect(entries.map((f) => [f.path, f.entry])).toEqual([
+      ["page-a.js", "/src/page-a.ts"],
+      ["page-b.js", "/src/page-b.ts"],
+      ["page-c.js", "/src/page-c.ts"],
+    ]);
+    expect(chunks.length).toBeGreaterThanOrEqual(1);
+    // A module every entry imports is in exactly one file: a chunk.
+    const holding = r.files.filter((f) => f.code.includes("MARK_SHARED"));
+    expect(holding.map((f) => f.entry)).toEqual([undefined]);
+    for (const e of entries) expect(e.code).toMatch(/from "\.\/chunk-[^"]+\.js"/);
+    // The files run together.
+    expect((await runFiles(r.files, "page-a.js")).a).toBe("shared:a");
+    expect((await runFiles(r.files, "page-c.js")).c).toBe("shared:c");
+    // Each file has its own map, linked by name, tracing to the project's files.
+    const chunk = holding[0] as (typeof r.files)[number];
+    expect(chunk.code).toContain(`//# sourceMappingURL=${chunk.path}.map`);
+    expect(trace(chunk.code, chunk.map, "MARK_SHARED")).toEqual({
+      source: "~/src/shared.ts",
+      line: 1,
+    });
+    const a = entries[0] as (typeof r.files)[number];
+    expect(trace(a.code, a.map, "MARK_A")).toEqual({ source: "~/src/page-a.ts", line: 2 });
+  });
+
+  it("an entry list names each output by its file name; splitting: false repeats shared code", async () => {
+    const files = await project();
+    const r = await bundle({
+      esbuild,
+      files,
+      entries: ["/src/page-a.ts", "/src/page-b.ts"],
+      splitting: false,
+    });
+    expect(r.files.map((f) => f.path)).toEqual(["page-a.js", "page-b.js"]);
+    expect(r.files.filter((f) => f.code.includes("MARK_SHARED")).length).toBe(2);
+  });
+
+  it("a single entry gives one file: the bundle's code and map", async () => {
+    const files = await project();
+    const r = await bundle({ esbuild, files, entry: "/src/page-a.ts" });
+    expect(r.files).toEqual([
+      { path: "bundle.js", entry: "/src/page-a.ts", code: r.code, map: r.map },
+    ]);
+  });
+});
+
 describe("transpile", () => {
   it("one file, its map back to it; await lowered when asked", async () => {
     const src =

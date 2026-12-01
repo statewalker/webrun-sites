@@ -71,8 +71,21 @@ export interface BundleOptions {
   files: FilesApi;
   /** The project's directory in `files` (default `/`). */
   root?: string;
-  /** The entry module, a path in the project (`/src/index.ts`). */
-  entry: string;
+  /** The entry module, a path in the project (`/src/index.ts`). Give this or `entries`. */
+  entry?: string;
+  /**
+   * Several entry modules bundled in one run: project paths (each output named after its
+   * file, `/src/page-a.ts` → `page-a.js`) or a record of output names to paths
+   * (`{ "pages/a": "/src/a.ts" }` → `pages/a.js`). With `splitting` (the default), modules
+   * two or more entries import go to shared chunks (`chunk-<hash>.js`) that the entries
+   * import relatively, so each is written once. Read the outputs from `files`.
+   */
+  entries?: string[] | Record<string, string>;
+  /**
+   * Shared chunks across `entries` (esbuild `splitting`; default `true`, ESM only). With
+   * `false` each entry is a self-contained bundle.
+   */
+  splitting?: boolean;
   /** Where bare specifiers go (default: `node_modules` folders of `files`). */
   packages?: PackageStore;
   /** Specifiers kept as imports for the runtime. `http(s):` and `data:` URLs always are. */
@@ -108,7 +121,10 @@ export interface BundleOptions {
   lowerAwait?: boolean;
   minify?: boolean;
   define?: Record<string, string>;
-  /** Name of the output file: the map is linked as `<outfile>.map` (default `bundle.js`). */
+  /**
+   * Name of the output file: the map is linked as `<outfile>.map` (default `bundle.js`).
+   * With `entries`, outputs are named after the entries instead.
+   */
   outfile?: string;
   /** `external` (default): `code` links `<outfile>.map`, which `map` holds; `inline`: `code` carries it too. */
   sourcemap?: "external" | "inline" | false;
@@ -127,10 +143,28 @@ export interface SourceMap {
   sourceRoot?: string;
 }
 
+/** One output file of a bundle: an entry's module or a shared chunk. */
+export interface BundleFile {
+  /** Its path relative to the other outputs (`page-a.js`, `chunk-5FQ3DLJ2.js`). */
+  path: string;
+  /** The entry it is the output of (as given); `undefined` for a shared chunk. */
+  entry?: string;
+  /** Its code, linking `<path>.map` (or carrying the map inline, as `sourcemap` says). */
+  code: string;
+  /** Its source map (empty with `sourcemap: false`). */
+  map: SourceMap;
+}
+
 export interface BundleResult {
+  /** The (first) entry's code; with `entries`, read `files`. */
   code: string;
   /** The bundle's source map: sources are file ids (`~/src/app.ts`, `npm:pkg@1.0.0/src/x.ts`). */
   map: SourceMap;
+  /**
+   * Every output: the entries in the order given, then the shared chunks. A single `entry`
+   * gives one file, named `outfile`, whose code and map are `code` and `map`.
+   */
+  files: BundleFile[];
   metafile: Metafile;
   warnings: Message[];
 }
