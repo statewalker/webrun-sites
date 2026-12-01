@@ -1,6 +1,6 @@
 {
   "name": "@statewalker/webrun-tailwind",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Isomorphic Tailwind CSS (v4) compile: Tailwind's stylesheets through a FilesApi, fetch or the copies shipped with the package (never node:fs), every utility or only the classes found in given sources; plus a build-only RegisteredTransform for `tailwind-css` inputs.",
   "repository": {
