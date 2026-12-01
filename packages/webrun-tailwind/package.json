@@ -2,7 +2,7 @@
   "name": "@statewalker/webrun-tailwind",
   "version": "0.3.0",
   "type": "module",
-  "description": "Build-only Tailwind CSS transform: a RegisteredTransform that generates the generic all-classes Tailwind stylesheet (v4) for a `tailwind-css` input and hands it to the shared CSS transform.",
+  "description": "Isomorphic Tailwind CSS (v4) compile: Tailwind's stylesheets through a FilesApi, fetch or the copies shipped with the package (never node:fs), every utility or only the classes found in given sources; plus a build-only RegisteredTransform for `tailwind-css` inputs.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/statewalker/webrun-sites.git",
@@ -33,7 +33,9 @@
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist",
     "lint": "biome check --write .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "test:browser": "node e2e/browser.mjs",
+    "embed": "node scripts/embed-stylesheets.mjs"
   },
   "dependencies": {
     "@statewalker/webrun-files": "catalog:",
@@ -42,6 +44,9 @@
   },
   "devDependencies": {
     "@statewalker/webrun-files-mem": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild-wasm": "catalog:",
+    "playwright": "catalog:",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

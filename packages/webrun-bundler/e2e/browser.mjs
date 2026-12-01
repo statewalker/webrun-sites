@@ -88,6 +88,22 @@ try {
       r.pkg,
     );
     check(r.pkgContent, "the map carries the package's TypeScript", r.pkgContent);
+    check(
+      JSON.stringify(r.splitEntries) === '["page-a.js","page-b.js"]' && r.splitChunks >= 1,
+      "two entries give the entry files plus shared chunks",
+      [r.splitEntries, r.splitChunks],
+    );
+    check(
+      JSON.stringify(r.splitHolders) === '[["chunk"],["chunk"]]',
+      "a module every entry imports is in exactly one chunk",
+      r.splitHolders,
+    );
+    check(r.splitRelative, "the entries import their chunks relatively", r.splitRelative);
+    check(
+      JSON.stringify(r.splitAnswers) === '["HELLO A!","HELLO B!"]',
+      "the entries run with their chunks",
+      r.splitAnswers,
+    );
   }
 } finally {
   await browser.close();

@@ -3,6 +3,7 @@ export { inlineInputMap } from "./input-maps.js";
 export { chainPackages, nodeModulesPackages, npmPackages } from "./packages.js";
 export { resolveSpecifier } from "./resolve.js";
 export type {
+  BundleFile,
   BundleOptions,
   BundleResult,
   Esbuild,

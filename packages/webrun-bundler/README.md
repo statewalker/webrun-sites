@@ -61,6 +61,27 @@ const { code, map } = await bundle({
 `map.sources` are file ids: `~/src/index.ts` for the project, `npm:<name>@<version>/<file>` for
 packages (`npm:hono@4.6.3/src/hono.ts` when the package ships its TypeScript and a map).
 
+### Several entries, shared chunks
+
+```ts
+const { files } = await bundle({
+  esbuild,
+  files: projectFiles,
+  entries: { "pages/home": "/entries/home.js", "pages/guide": "/entries/guide.js" },
+  packages: npmPackages(),
+  minify: true,
+});
+// files: pages/home.js, pages/guide.js (entry: the path given), then chunk-<hash>.js
+// (entry: undefined), each with its own map (`<path>.map`).
+for (const f of files) await writeText(out, `/_assets/${f.path}`, f.code);
+```
+
+The entries import their chunks by relative paths (`./chunk-5FQ3DLJ2.js`, `../chunk-…` from
+`pages/`), so the outputs are written side by side, as returned. A module that every entry
+imports (a runtime, React) is in one chunk and loads once for the whole site. With
+`splitting: false` each entry is a self-contained bundle. A single `entry` still returns `code`
+and `map`, and `files` holds that one output, named `outfile`.
+
 ### Transpile one file
 
 ```ts
@@ -75,7 +96,9 @@ const { code, map } = await transpile(source, { esbuild, path: "~/src/f.ts", low
 |---|---|---|
 | `esbuild` | required | `esbuild-wasm` (or native `esbuild`) |
 | `files`, `root` | required, `/` | the project's FilesApi and its directory |
-| `entry` | required | the entry module, a project path |
+| `entry` | | the entry module, a project path (give this or `entries`) |
+| `entries` | | several entry modules bundled in one run: paths (outputs named after the files) or `{ name: path }`; read the outputs from `files` |
+| `splitting` | `true` | with `entries`: modules two or more entries import go to shared `chunk-<hash>.js` files (ESM only) |
 | `packages` | `nodeModulesPackages()` | where bare specifiers go |
 | `external` | `[]` | specifiers kept as imports; `"x:*"` is a prefix. `http(s):`/`data:` always are |
 | `modules` | | modules the host supplies by specifier (a record, or a function returning source or `undefined`); mapped as `virtual:<specifier>` |
@@ -84,7 +107,7 @@ const { code, map } = await transpile(source, { esbuild, path: "~/src/f.ts", low
 | `format`, `platform`, `target` | `esm`, `browser`, `es2022` | as in esbuild |
 | `lowerAwait` | `false` | lower `async`/`await`, async generators and `for await` to generators |
 | `minify`, `define` | | as in esbuild |
-| `outfile` | `bundle.js` | the name the map link uses (`<outfile>.map`) |
+| `outfile` | `bundle.js` | the name the map link uses (`<outfile>.map`); with `entries`, outputs are named after them |
 | `sourcemap` | `external` | `inline` also puts the map in `code`; `false` builds no map (`map` is empty, `code` has no link) and does not read the inputs' maps |
 | `esbuildOptions` | | other esbuild options, applied last (the plugin and source maps stay) |
 

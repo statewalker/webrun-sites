@@ -5,6 +5,7 @@ import { nodeModulesPackages } from "./packages.js";
 import { dirOf, idOf, isFile, joinWithin, pathOf, readManifest } from "./paths.js";
 import { resolveSpecifier } from "./resolve.js";
 import type {
+  BundleFile,
   BundleOptions,
   BundleResult,
   ExternalPattern,
@@ -217,14 +218,25 @@ export async function bundle(opts: BundleOptions): Promise<BundleResult> {
   };
 
   const { plugins: extraPlugins = [], ...rest } = opts.esbuildOptions ?? {};
+  const entries = entryList(opts);
+  const several = opts.entries !== undefined;
+  const [firstEntry] = entries;
+  if (!firstEntry) throw new Error("webrun-bundler: no entry given");
   const result = await opts.esbuild.build({
-    entryPoints: [opts.entry],
+    entryPoints: several ? entries.map((e) => ({ in: e.path, out: e.out })) : [firstEntry.path],
     bundle: true,
     write: false,
     format: opts.format ?? "esm",
     platform: opts.platform ?? "browser",
     target: opts.target ?? "es2022",
-    outfile,
+    ...(several
+      ? {
+          outdir: OUTDIR,
+          entryNames: "[name]",
+          chunkNames: "chunk-[hash]",
+          splitting: opts.splitting ?? true,
+        }
+      : { outfile }),
     absWorkingDir: "/",
     metafile: true,
     logLevel: "silent",
@@ -240,29 +252,91 @@ export async function bundle(opts: BundleOptions): Promise<BundleResult> {
     plugins: [...extraPlugins, plugin],
   });
   const out = result.outputFiles ?? [];
-  const jsFile = out.find((f) => !f.path.endsWith(".map"));
-  const mapFile = out.find((f) => f.path.endsWith(".map"));
-  if (!jsFile) throw new Error("webrun-bundler: esbuild produced no output");
-  if (!mapFile)
-    return {
-      code: jsFile.text,
-      map: { version: 3, sources: [], names: [], mappings: "" } as unknown as SourceMap,
-      metafile: result.metafile as BundleResult["metafile"],
-      warnings: result.warnings,
-    } as BundleResult;
-  const raw = JSON.parse(mapFile.text) as SourceMap;
+  const metafile = result.metafile as BundleResult["metafile"];
+  const warnings = result.warnings;
+
+  if (!several) {
+    const jsFile = out.find((f) => !f.path.endsWith(".map"));
+    const mapFile = out.find((f) => f.path.endsWith(".map"));
+    if (!jsFile) throw new Error("webrun-bundler: esbuild produced no output");
+    const entry = firstEntry.given;
+    if (!mapFile) {
+      const map = { version: 3, sources: [], names: [], mappings: "" } as unknown as SourceMap;
+      const code = jsFile.text;
+      return { code, map, files: [{ path: outfile, entry, code, map }], metafile, warnings };
+    }
+    const map = mapOf(mapFile.text, outfile);
+    const code = linkMap(jsFile.text, map, opts.sourcemap || "external", outfile);
+    return { code, map, files: [{ path: outfile, entry, code, map }], metafile, warnings };
+  }
+
+  // Several entries: every output under OUTDIR, entries first (in the order given), then chunks.
+  const rel = (p: string) => p.replace(/^\/+/, "").slice(OUTDIR.length);
+  const maps = new Map(out.filter((f) => f.path.endsWith(".map")).map((f) => [rel(f.path), f]));
+  const files: BundleFile[] = [];
+  for (const f of out) {
+    const path = rel(f.path);
+    if (path.endsWith(".map")) continue;
+    const entry = entries.find((e) => `${e.out}.js` === path)?.given;
+    const mapFile = maps.get(`${path}.map`);
+    if (!mapFile) {
+      const map = { version: 3, sources: [], names: [], mappings: "" } as unknown as SourceMap;
+      files.push({ path, entry, code: f.text, map });
+      continue;
+    }
+    const map = mapOf(mapFile.text, path);
+    files.push({
+      path,
+      entry,
+      code: linkMap(f.text, map, opts.sourcemap || "external", path),
+      map,
+    });
+  }
+  const rank = (f: BundleFile) =>
+    f.entry === undefined ? entries.length : entries.findIndex((e) => e.given === f.entry);
+  files.sort((a, b) => rank(a) - rank(b) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const first = files[0];
+  if (!first) throw new Error("webrun-bundler: esbuild produced no output");
+  return { code: first.code, map: first.map, files, metafile, warnings };
+}
+
+/** Where several entries' outputs go in esbuild's (virtual) output tree. */
+const OUTDIR = "webrun-out/";
+
+/** The entries to build: their paths as given and their output names (without `.js`). */
+function entryList(opts: BundleOptions): { given: string; path: string; out: string }[] {
+  if (opts.entries !== undefined) {
+    if (opts.entry !== undefined)
+      throw new Error("webrun-bundler: give either `entry` or `entries`, not both");
+    const list = Array.isArray(opts.entries)
+      ? opts.entries.map((p) => ({
+          given: p,
+          path: p,
+          out: (p.split("/").pop() ?? p).replace(/\.[^.]+$/, ""),
+        }))
+      : Object.entries(opts.entries).map(([out, p]) => ({ given: p, path: p, out }));
+    if (!list.length) throw new Error("webrun-bundler: `entries` is empty");
+    const names = new Set<string>();
+    for (const e of list) {
+      if (names.has(e.out)) throw new Error(`webrun-bundler: two entries are named ${e.out}`);
+      names.add(e.out);
+    }
+    return list;
+  }
+  if (opts.entry === undefined) throw new Error("webrun-bundler: no `entry` given");
+  return [{ given: opts.entry, path: opts.entry, out: "" }];
+}
+
+/** esbuild's map of an output named `name`, its sources turned into file ids. */
+function mapOf(text: string, name: string): SourceMap {
+  const raw = JSON.parse(text) as SourceMap;
   const map: SourceMap = {
     ...raw,
-    file: outfile.split("/").pop(),
+    file: name.split("/").pop(),
     sources: raw.sources.map(sourceId),
   };
   delete map.sourceRoot;
-  return {
-    code: linkMap(jsFile.text, map, opts.sourcemap || "external", outfile),
-    map,
-    metafile: result.metafile as BundleResult["metafile"],
-    warnings: result.warnings,
-  };
+  return map;
 }
 
 /**

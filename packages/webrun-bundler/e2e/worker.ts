@@ -76,6 +76,32 @@ scope.onmessage = async (e: MessageEvent<{ wasmURL: string }>) => {
     };
     const lineOf = (text: string, marker: string) =>
       text.split("\n").findIndex((l) => l.includes(marker)) + 1;
+
+    // Several entries sharing a module and the package: shared chunks, relative imports.
+    await write(
+      "/src/page-a.ts",
+      `import { main } from "./app.js";\nexport const a = () => main("a");\n`,
+    );
+    await write(
+      "/src/page-b.ts",
+      `import { main } from "./app.js";\nexport const b = () => main("b");\n`,
+    );
+    const split = await bundle({
+      esbuild,
+      files: opfs,
+      root,
+      entries: ["/src/page-a.ts", "/src/page-b.ts"],
+    });
+    const blobUrl = (path: string): string => {
+      const f = split.files.find((x) => x.path === path);
+      if (!f) throw new Error(`no output ${path}`);
+      const code = f.code.replace(/from "\.\/([^"]+)"/g, (_, p: string) => `from "${blobUrl(p)}"`);
+      return URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+    };
+    const splitAnswers = [
+      await (await import(/* @vite-ignore */ blobUrl("page-a.js"))).a(),
+      await (await import(/* @vite-ignore */ blobUrl("page-b.js"))).b(),
+    ];
     await opfs.remove(root);
     scope.postMessage({
       ok: true,
@@ -85,6 +111,15 @@ scope.onmessage = async (e: MessageEvent<{ wasmURL: string }>) => {
       appExpected: { source: "~/src/app.ts", line: lineOf(APP, "MARK_APP") },
       pkg: traceOf("MARK_PKG"),
       pkgExpected: { source: "npm:greeter@3.1.4/src/index.ts", line: lineOf(PKG_SRC, "MARK_PKG") },
+      splitEntries: split.files.filter((f) => f.entry).map((f) => f.path),
+      splitChunks: split.files.filter((f) => !f.entry).length,
+      splitHolders: ["MARK_APP", "MARK_PKG"].map((m) =>
+        split.files.filter((f) => f.code.includes(m)).map((f) => f.entry ?? "chunk"),
+      ),
+      splitRelative: split.files
+        .filter((f) => f.entry)
+        .every((f) => /from "\.\/chunk-[^"]+\.js"/.test(f.code)),
+      splitAnswers,
       pkgContent:
         r.map.sourcesContent?.[r.map.sources.indexOf("npm:greeter@3.1.4/src/index.ts")] === PKG_SRC,
     });
