@@ -35,7 +35,8 @@ catalog:
   "playwright": ^1.63.0
   "resolve.exports": "^2.0.3"
   "semver": "^7.8.5"
-  "tailwindcss": ^4.3.3
+  # exact: webrun-tailwind embeds this version's stylesheets (pnpm embed); bump both together
+  "tailwindcss": 4.3.3
   es-module-lexer: ^3.0.2
   esbuild-wasm: ^0.28.2
   "@jridgewell/trace-mapping": ^0.3.31

@@ -163,7 +163,7 @@ catalogs:
       specifier: ^3.35.1
       version: 3.35.1
     tailwindcss:
-      specifier: ^4.3.3
+      specifier: 4.3.3
       version: 4.3.3
     tsdown:
       specifier: ^0.23.0
