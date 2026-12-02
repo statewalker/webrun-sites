@@ -1,5 +1,13 @@
 # @statewalker/webrun-tailwind
 
+## 0.5.1
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/webrun-modules ^0.5.0 -> ^0.5.1
+
 ## 0.5.0
 
 ### Minor Changes

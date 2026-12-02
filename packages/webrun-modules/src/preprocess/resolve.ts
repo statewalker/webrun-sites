@@ -53,7 +53,19 @@ export function providedKey(name: string, ctx: PreprocessContext): string | unde
   const builtin = nodeBuiltinName(name);
   const names =
     builtin === undefined ? [name] : [name, name.startsWith("node:") ? builtin : `node:${builtin}`];
-  return [...names, ...names.map((n) => parseSpecifier(n).pkg)].find((k) => ctx.registry.has(k));
+  // The exact name first: a host may provide any name (`@/lib`), package-shaped or not.
+  const exact = names.find((k) => ctx.registry.has(k));
+  if (exact !== undefined) return exact;
+  for (const n of names) {
+    let pkg: string;
+    try {
+      pkg = parseSpecifier(n).pkg; // its package root: `react/jsx-runtime` binds to `react`
+    } catch {
+      continue; // not a package specifier: no package root to bind
+    }
+    if (ctx.registry.has(pkg)) return pkg;
+  }
+  return undefined;
 }
 
 /** A name is host-provided when {@link providedKey} finds it in the registry. */

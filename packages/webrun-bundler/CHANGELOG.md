@@ -1,5 +1,13 @@
 # @statewalker/webrun-bundler
 
+## 0.4.1
+
+### Patch Changes
+
+- 93ce727: Package specifiers (bare and `npm:`) whose name or scope is empty or starts with `.` (`..`, `@../x`, `npm:..`), whose subpath has a `.`, `..` or empty segment (`react/../../x`), or that hold a backslash are a resolve error, `invalid package specifier "<spec>"`, instead of a walk outside `node_modules`.
+- Updated dependencies [93ce727]
+  - @statewalker/webrun-modules@0.5.1
+
 ## 0.4.0
 
 ### Minor Changes
