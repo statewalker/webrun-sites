@@ -1,5 +1,11 @@
 # @statewalker/webrun-tailwind
 
+## 0.4.0
+
+### Minor Changes
+
+- b4d6a0a: Isomorphic: no `node:*` import. `compileTailwind` reads Tailwind's stylesheets through a FilesApi (`tailwindStylesheetsFromFiles`), `fetch` (`tailwindStylesheetsFromUrl`) or the copies now shipped with the package (`bundledTailwindStylesheets`, the default), and with `sources` compiles only the classes found in them. `newTailwindTransform` and `generateTailwindCss` take an optional `stylesheets`.
+
 ## 0.3.0
 
 ### Minor Changes
