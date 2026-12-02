@@ -1,5 +1,15 @@
 # @statewalker/webrun-bundler
 
+## 0.4.2
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: dist/index.d.mts, dist/index.d.mts.map, dist/index.mjs, dist/index.mjs.map
+- Updated dependencies
+  - @statewalker/webrun-modules@0.5.2
+
 ## 0.4.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @statewalker/webrun-site-host
 
+## 0.6.1
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: dist/index.js
+- Updated dependencies
+  - @statewalker/webrun-site-builder@0.3.1
+
 ## 0.6.0
 
 ### Minor Changes

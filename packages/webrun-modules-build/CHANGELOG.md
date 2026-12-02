@@ -1,5 +1,19 @@
 # @statewalker/webrun-modules-build
 
+## 0.9.2
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: dist/index.d.mts, dist/index.d.mts.map, dist/index.mjs, dist/index.mjs.map
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies [2aebc65]
+  - @statewalker/webrun-builder@0.5.1
+  - @statewalker/webrun-modules@0.5.2
+  - @statewalker/webrun-tailwind@0.5.2
+
 ## 0.9.1
 
 ### Patch Changes
