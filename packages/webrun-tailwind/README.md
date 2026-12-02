@@ -18,7 +18,7 @@ A static site generator that runs in a browser tab as well as in Node needs Tail
 `node:fs`, and a site's CSS should hold only what its theme, components and pages use. The
 modules pipeline, on the other hand, has no markup to scan (pages are built from TS/TSX at run
 time and class names can be computed), so its transform emits the whole utility set once.
-That generation is slow and the output large (about 23,000 classes with Tailwind 4.3.3), so it
+That generation is slow and the output large (about 23,000 classes with Tailwind 4.3.5), so it
 runs only in the batch build (`@statewalker/webrun-modules-build`), where the result is cached.
 
 ## How to use
@@ -44,7 +44,7 @@ Runtime dependencies: `@statewalker/webrun-files`, `@statewalker/webrun-modules`
 | `newTailwindTransform({ stylesheets? })` | A `RegisteredTransform` with `inType: "tailwind-css"`, `outType: "css"`. |
 | `generateTailwindCss(source, ctx, entryId, { stylesheets? })` | The full stylesheet for an entry; the transform calls it. |
 | `tailwindCacheKey(source)` | The version string folded into the build's cache key. |
-| `TAILWIND_VERSION` | The tailwindcss version of the shipped stylesheets (`"4.3.3"`). |
+| `TAILWIND_VERSION` | The tailwindcss version of the shipped stylesheets (`"4.3.5"`). |
 
 ### Compile only the classes a site uses
 
@@ -107,7 +107,7 @@ emitted path, plus `<path>.exports.json`.
 ```ts
 import { tailwindCacheKey } from "@statewalker/webrun-tailwind";
 
-tailwindCacheKey(source); // → "4.3.3" (or $TW_CACHE_VER when the runtime has a `process` and it is set)
+tailwindCacheKey(source); // → "4.3.5" (or $TW_CACHE_VER when the runtime has a `process` and it is set)
 ```
 
 The build hashes `tailwindCacheKey(source) + "\n" + source`, so an unchanged entry
