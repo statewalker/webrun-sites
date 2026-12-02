@@ -1,5 +1,13 @@
 # @statewalker/webrun-builder
 
+## 0.5.1
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: dist/index.d.mts, dist/index.d.mts.map, dist/index.mjs, dist/index.mjs.map
+
 ## 0.5.0
 
 ### Minor Changes
