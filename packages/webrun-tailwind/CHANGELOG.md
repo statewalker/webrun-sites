@@ -1,5 +1,18 @@
 # @statewalker/webrun-tailwind
 
+## 0.5.0
+
+### Minor Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/webrun-modules crosses a breaking line
+
+### Patch Changes
+
+- Updated dependencies [81367b9]
+  - @statewalker/webrun-modules@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

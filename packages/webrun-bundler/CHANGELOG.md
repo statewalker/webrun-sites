@@ -1,5 +1,16 @@
 # @statewalker/webrun-bundler
 
+## 0.4.0
+
+### Minor Changes
+
+- 81367b9: `npm:<name>[@<range>][/<subpath>]` specifiers (Observable's notation) bundle like bare ones. `PackageStore.get(name, importer, range?)` receives the explicit range: `npmPackages` loads it over the importer's manifest, `nodeModulesPackages` passes over an installed copy that does not satisfy it (so `chainPackages` falls through to the registry), and `chainPackages` passes it on. A malformed `npm:` specifier is a resolve error naming it.
+
+### Patch Changes
+
+- Updated dependencies [81367b9]
+  - @statewalker/webrun-modules@0.5.0
+
 ## 0.3.0
 
 ### Minor Changes
