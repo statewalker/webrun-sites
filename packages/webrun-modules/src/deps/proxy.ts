@@ -1,4 +1,4 @@
-import { parseSpecifier } from "../server/specifiers.js";
+import { splitSpecifier } from "../server/specifiers.js";
 import type { EndpointBinding, ModuleImport } from "../types.js";
 
 const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -43,7 +43,9 @@ export function depsRoot(importerId: string): string {
  */
 export function depsEntryPath(specifier: string): string {
   if (specifier === "") return "~globals.js"; // the reserved free-globals pseudo-module
-  const { pkg, version, subpath } = parseSpecifier(specifier);
+  // Split, not parsed as a package: a host-provided or custom-resolved name (`@/lib`) is the
+  // host's own; only what would leave the deps folder is refused.
+  const { pkg, version, subpath } = splitSpecifier(specifier);
   // `npm:<name>@<range>` gets a folder of its own per range, so two ranges of one
   // package never share a proxy; without a range it is the bare specifier's folder.
   const dir = version === undefined ? pkg : `${pkg}@${escapeRange(version)}`;

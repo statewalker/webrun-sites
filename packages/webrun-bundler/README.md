@@ -127,7 +127,12 @@ import { dot } from "npm:@observablehq/plot/dot"; // npm:<name>/<subpath>
 `npm:<name>[@<range>][/<subpath>]` is the notation of Observable notebooks. Its range is
 whatever comes between the name's `@` and the next `/`: a semver range, an exact version or a
 dist-tag. A malformed one (`npm:`, `npm:@scope`, `npm:pkg@`) fails the bundle with
-`Could not resolve "<spec>" (imported by …): malformed npm: specifier "<spec>"`. A bare
+`Could not resolve "<spec>" (imported by …): malformed npm: specifier "<spec>"`. Either form
+fails it with `invalid package specifier "<spec>"` when the name or scope is empty or starts with
+`.` (`..`, `.x`, `@../x`, `npm:..`), when the subpath has a `.`, `..` or empty segment
+(`react/../x`, `react/./x`, `react/a//b`; one trailing `/`, as in `process/`, is fine), or when it
+holds a backslash; dots inside a name or a file name (`lodash.debounce`, `@scope/a.b`,
+`pkg/dist/x.min.js`) are ordinary, and relative specifiers (`./x`, `../y`) are unaffected. A bare
 specifier never carries a version (`pkg@1` is a package named `pkg@1`, as in Node).
 
 ### Packages from the registry, at the versions the project asks for

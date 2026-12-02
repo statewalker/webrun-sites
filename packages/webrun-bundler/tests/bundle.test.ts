@@ -587,6 +587,71 @@ describe("npm: specifiers", () => {
       ).rejects.toThrow(new RegExp(`Could not resolve "${spec}".*malformed npm: specifier`));
     }
   });
+
+  it("a package specifier with dot segments is a resolve error naming it", async () => {
+    const { source, loads } = versionedRegistry({});
+    const specs = [
+      ".hidden",
+      "@../../src/secret.js",
+      "@scope/..",
+      "@scope//x",
+      "react/../../src/secret.js",
+      "react/./index.js",
+      "react/a//b",
+      "react\\..\\x",
+      "npm:..",
+      "npm:@../..",
+      "npm:react/../../src/secret.js",
+      "npm:@a/b@1/x/../../y",
+    ];
+    for (const spec of specs) {
+      const files = await filesOf({
+        "/src/main.js": `import ${JSON.stringify(spec)};\n`,
+        "/src/secret.js": 'export const secret = "MARK_SECRET";\n',
+        "/node_modules/react/package.json": JSON.stringify({ name: "react", main: "index.js" }),
+        "/node_modules/react/index.js": "export const r = 1;\n",
+      });
+      const escaped = spec.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+      await expect(
+        bundle({
+          esbuild,
+          files,
+          entry: "/src/main.js",
+          packages: chainPackages(nodeModulesPackages(), npmPackages({ source })),
+        }),
+        spec,
+      ).rejects.toThrow(new RegExp(`invalid package specifier "${escaped}"`));
+    }
+    expect(loads).toEqual([]);
+  });
+
+  it("names and subpaths with dots inside still resolve", async () => {
+    const files = await filesOf({
+      "/src/main.js": [
+        'import { d } from "lodash.debounce";',
+        'import { b } from "@scope/a.b/dist/x.min.js";',
+        "export const out = d + b;",
+      ].join("\n"),
+      "/node_modules/lodash.debounce/package.json": JSON.stringify({
+        name: "lodash.debounce",
+        type: "module",
+        main: "index.js",
+      }),
+      "/node_modules/lodash.debounce/index.js": 'export const d = "D";\n',
+      "/node_modules/@scope/a.b/package.json": JSON.stringify({
+        name: "@scope/a.b",
+        type: "module",
+      }),
+      "/node_modules/@scope/a.b/dist/x.min.js": 'export const b = "B";\n',
+    });
+    const r = await bundle({
+      esbuild,
+      files,
+      entry: "/src/main.js",
+      packages: nodeModulesPackages(),
+    });
+    expect((await run(r.code)).out).toBe("DB");
+  });
 });
 
 describe("bundle with several entries (shared chunks)", () => {
