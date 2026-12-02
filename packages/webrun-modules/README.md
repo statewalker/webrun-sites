@@ -147,6 +147,34 @@ const server = newModuleServer({ cache, project: myProjectFiles });
 const app = await server.resolve({ url: "/src/app.ts" }); // → importable URL
 ```
 
+### Package specifiers: bare and `npm:`
+
+An import names a package in one of two forms:
+
+```ts
+import React from "react";                          // bare
+import { jsx } from "react/jsx-runtime";            // bare, with a subpath
+import * as Plot from "npm:@observablehq/plot";     // npm:<name>
+import { csvParse } from "npm:d3-dsv@3";            // npm:<name>@<range>
+import "npm:@picocss/pico@2/css/pico.min.css";      // npm:<name>@<range>/<subpath>
+```
+
+`npm:<name>[@<range>][/<subpath>]` is the notation of Observable notebooks. Its range is
+whatever comes between the name's `@` and the next `/`: a semver range, an exact version or
+a dist-tag. The version a specifier resolves to is, in order:
+
+1. the explicit range of an `npm:` specifier;
+2. for a file of a package, the range its `package.json` gives the dependency (its own
+   version for a self-reference);
+3. otherwise the latest (or what `lock` pins).
+
+The same rule holds for served modules' imports, CSS `@import`/`url()` and the `~deps`
+proxies. A bare specifier never carries a version (`pkg@1` is a package named `pkg@1`, as
+in Node), so bare imports behave as they did before the `npm:` form existed. A
+host-provided name (`provided`) covers its `npm:` spelling too: `npm:react` and
+`npm:react@18` bind to the host's `react`. A malformed `npm:` specifier (`npm:`,
+`npm:@scope`, `npm:pkg@`) throws `malformed npm: specifier "<spec>"`.
+
 ### `newModuleServer` options
 
 | Option      | Default                  | Purpose |
@@ -524,7 +552,11 @@ but the default transform leaves it unset).
 Every external/free-global reference a module makes is rewritten to import a
 small **proxy** from that module's own deps folder — `~deps/{specifier}/index.js`
 for a package, `~deps/{specifier}.js` for a subpath, `~deps/~globals.js` for free
-globals. Each module has exactly one such folder, at its root: the project root
+globals. An `npm:` specifier without a range shares the bare specifier's proxy
+(`npm:react` → `~deps/react/index.js`); one with a range gets a folder per range
+(`npm:d3-dsv@3` → `~deps/d3-dsv@3/index.js`), so two ranges of one package never
+collide. A range's characters outside `[A-Za-z0-9.~*+-]` are written as `_<hex>`
+(`npm:p@^1.2` → `~deps/p@_5e1.2/index.js`), so no URL layer re-encodes the path. Each module has exactly one such folder, at its root: the project root
 for authored sources, and `{name}@{version}/` for an npm package. So every file
 of a module resolves `react` through the one file `~deps/react/index.js`,
 however deep in the tree it sits.
@@ -652,7 +684,9 @@ target is `local`, `host`, or `cdn`, with the proxy resolving the binding:
 ### Utilities
 
 Also exported: `untarTgz(bytes)` (isomorphic npm-tarball unpacker),
-`parseSpecifier(spec)` (bare specifier → `{ pkg, subpath? }`, scope-aware),
+`parseSpecifier(spec)` (bare or `npm:` specifier → `{ pkg, version?, subpath? }`,
+scope-aware; `version` only from an `npm:` range, see
+[Package specifiers](#package-specifiers-bare-and-npm)),
 `relativeUrl(fromId, toId)`, and the two CORS helpers `corsHeaders(cors)` /
 `withHeaders(response, headers)` described under [CORS](#cors-headers-must-cover-redirects-too).
 

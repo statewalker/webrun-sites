@@ -42,9 +42,14 @@ async function collect(chunks: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
 
 /** The registry key a name binds to: the exact name, else its package root (so both
  *  `react` and `react/jsx-runtime` bind to the `react` instance). A Node builtin also
- *  matches its other spelling (`crypto` ⇄ `node:crypto`). */
+ *  matches its other spelling (`crypto` ⇄ `node:crypto`), and `npm:<name>[@<range>][/<subpath>]`
+ *  is looked up as the bare `<name>[/<subpath>]` (the host's instance, whatever the range). */
 export function providedKey(name: string, ctx: PreprocessContext): string | undefined {
   if (name === "") return undefined;
+  if (name.startsWith("npm:")) {
+    const { pkg, subpath } = parseSpecifier(name);
+    return providedKey(subpath ? `${pkg}/${subpath}` : pkg, ctx);
+  }
   const builtin = nodeBuiltinName(name);
   const names =
     builtin === undefined ? [name] : [name, name.startsWith("node:") ? builtin : `node:${builtin}`];
@@ -63,8 +68,9 @@ export function makeDefaultEndpointResolver(ctx: PreprocessContext): EndpointRes
   return newDefaultEndpointResolver({
     providedNames: (n) => (n === "" ? false : providedNames(n, ctx)),
     localUrl: async (spec, ectx) => {
-      const { pkg, subpath } = parseSpecifier(spec);
-      const version = await importerVersion(pkg, ectx.importerId, ctx);
+      const { pkg, version: explicit, subpath } = parseSpecifier(spec);
+      // An explicit range (`npm:<name>@<range>`) wins over the importer's manifest.
+      const version = explicit ?? (await importerVersion(pkg, ectx.importerId, ctx));
       const t = await ensurePackage({ pkg, version, subpath }, ctx);
       return t.id; // canonical id; the served endpoint url is `urlPath(t.id)`
     },
@@ -582,9 +588,10 @@ export async function resolveCssSpec(
     const id = await resolveRelativeId(fromId, spec, ctx);
     return { url: relativeUrlCss(fromId, id, ctx), id };
   }
-  // Bare package specifier (e.g. "some-pkg/reset.css") — resolve directly.
-  const { pkg, subpath } = parseSpecifier(spec);
-  const version = await importerVersion(pkg, fromId, ctx);
+  // Package specifier (e.g. "some-pkg/reset.css", "npm:some-pkg@2/reset.css") — resolve
+  // directly; an explicit range wins over the importer's manifest.
+  const { pkg, version: explicit, subpath } = parseSpecifier(spec);
+  const version = explicit ?? (await importerVersion(pkg, fromId, ctx));
   const t = await ensurePackage({ pkg, version, subpath }, ctx);
   return { url: relativeUrlCss(fromId, t.id, ctx), id: t.id };
 }

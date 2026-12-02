@@ -1,5 +1,5 @@
 import { imports as resolveImports, exports as resolvePackageExports } from "resolve.exports";
-import { dirOf, isFile, joinWithin, parsePackageSpecifier } from "./paths.js";
+import { dirOf, isFile, joinWithin, parseNpmSpecifier, parsePackageSpecifier } from "./paths.js";
 import type { Importer, Mount, PackageManifest, PackageStore } from "./types.js";
 
 /** Extensions tried, in order, for a path written without one (or with `.js` for a `.ts` file). */
@@ -77,7 +77,8 @@ async function resolvePackageEntry(
 /**
  * Resolves `spec` as written in `importer`: a path of the same tree (`./x`, `../y.js`,
  * `/z`), a `#imports` alias of the importer's package, or a package found by `packages`
- * (with its `exports`, `module` and `main`).
+ * (with its `exports`, `module` and `main`): bare (`d3-dsv/x`) or `npm:<name>[@<range>][/<subpath>]`,
+ * whose range goes to `packages`. A malformed `npm:` specifier throws.
  */
 export async function resolveSpecifier(
   spec: string,
@@ -108,8 +109,9 @@ export async function resolveSpecifier(
       return undefined;
     }
   }
-  const { name, subpath } = parsePackageSpecifier(spec);
-  const pkg = await packages.get(name, importer);
+  const { name, range, subpath }: { name: string; range?: string; subpath?: string } =
+    spec.startsWith("npm:") ? parseNpmSpecifier(spec) : parsePackageSpecifier(spec);
+  const pkg = await (range ? packages.get(name, importer, range) : packages.get(name, importer));
   if (!pkg) return undefined;
   const path = await resolvePackageEntry(pkg, subpath, c);
   return path && (await isFile(pkg, path)) ? { mount: pkg, path } : undefined;

@@ -57,8 +57,12 @@ export interface Importer {
  * (`chainPackages`).
  */
 export interface PackageStore {
-  /** The package `name` as `importer` sees it; `undefined` when it has none. */
-  get(name: string, importer: Importer): Promise<Mount | undefined>;
+  /**
+   * The package `name` as `importer` sees it; `undefined` when it has none. `range` is the
+   * version an `npm:<name>@<range>` specifier asks for (a semver range, a version or a
+   * dist-tag): it wins over whatever the store would otherwise pick. Bare specifiers give none.
+   */
+  get(name: string, importer: Importer, range?: string): Promise<Mount | undefined>;
 }
 
 /** A specifier left to the runtime (`cloudflare:workers`, `node:fs`): a string ending in `*` is a prefix. */

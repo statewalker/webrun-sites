@@ -3,6 +3,7 @@ import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
 import type { Source } from "@statewalker/webrun-modules";
 import * as esbuild from "esbuild-wasm";
+import semver from "semver";
 import { describe, expect, it } from "vitest";
 import {
   bundle,
@@ -450,6 +451,141 @@ describe("bundle", () => {
         new TextDecoder().decode(Uint8Array.from(atob(b64 as string), (c) => c.charCodeAt(0))),
       ),
     ).toEqual(r.map);
+  });
+});
+
+/** A registry `Source` holding several versions per package; a range picks the highest match. */
+function versionedRegistry(packages: Record<string, Record<string, Record<string, string>>>) {
+  const loads: string[] = [];
+  const source: Source = {
+    matches: (ref) => "pkg" in ref,
+    async load(ref) {
+      if (!("pkg" in ref)) throw new Error("not a package");
+      loads.push(`${ref.pkg}@${ref.version ?? "latest"}`);
+      const versions = packages[ref.pkg] ?? {};
+      const version = semver.maxSatisfying(Object.keys(versions), ref.version ?? "*");
+      const tree = version && versions[version];
+      if (!tree) throw new Error(`no package ${ref.pkg}@${ref.version}`);
+      const manifest = { name: ref.pkg, version, ...JSON.parse(tree["/package.json"] ?? "{}") };
+      const files = await filesOf({ ...tree, "/package.json": JSON.stringify(manifest) });
+      return { name: ref.pkg, version: version as string, files, manifest };
+    },
+  };
+  return { source, loads };
+}
+
+describe("npm: specifiers", () => {
+  const PLOT = {
+    "1.0.0": {
+      "/package.json": JSON.stringify({
+        type: "module",
+        exports: { ".": "./index.js", "./dot": "./dot.js" },
+      }),
+      "/index.js": 'export const plot = (x) => "plot:" + x;\nexport default "plot-default";\n',
+      "/dot.js": 'export const dot = "dot";\n',
+    },
+  };
+  const DSV = {
+    "2.0.1": {
+      "/package.json": JSON.stringify({ type: "module", main: "index.js" }),
+      "/index.js": 'export const csvParse = () => "dsv2";\n',
+    },
+    "3.0.1": {
+      "/package.json": JSON.stringify({ type: "module", main: "index.js" }),
+      "/index.js": 'export const csvParse = () => "dsv3";\nexport default "dsv3-default";\n',
+    },
+    "4.0.0": {
+      "/package.json": JSON.stringify({ type: "module", main: "index.js" }),
+      "/index.js": 'export const csvParse = () => "dsv4";\n',
+    },
+  };
+
+  it("bundles namespace, default and named imports and subpaths written as npm:<name>[@<range>][/<subpath>]", async () => {
+    const files = await filesOf({
+      "/src/main.js": [
+        'import * as Plot from "npm:@observablehq/plot";',
+        'import plotDefault from "npm:@observablehq/plot";',
+        'import { dot } from "npm:@observablehq/plot/dot";',
+        'import { csvParse } from "npm:d3-dsv@3";',
+        'import dsvDefault from "npm:d3-dsv@3.0.1";',
+        'export const out = [Plot.plot(1), plotDefault, dot, csvParse(), dsvDefault].join(" ");',
+        "",
+      ].join("\n"),
+    });
+    const { source, loads } = versionedRegistry({ "@observablehq/plot": PLOT, "d3-dsv": DSV });
+    const r = await bundle({
+      esbuild,
+      files,
+      entry: "/src/main.js",
+      packages: npmPackages({ source }),
+    });
+    expect((await run(r.code)).out).toBe("plot:1 plot-default dot dsv3 dsv3-default");
+    expect(loads).toEqual(
+      expect.arrayContaining(["@observablehq/plot@latest", "d3-dsv@3", "d3-dsv@3.0.1"]),
+    );
+    expect(r.map.sources).toContain("npm:d3-dsv@3.0.1/index.js");
+  });
+
+  it("an explicit range wins over the importer's manifest and over an installed copy that does not match", async () => {
+    const files = await filesOf({
+      "/package.json": JSON.stringify({ dependencies: { "d3-dsv": "^2.0.0" } }),
+      "/src/main.js":
+        'import { csvParse as a } from "npm:d3-dsv@3";\nimport { csvParse as b } from "d3-dsv";\nexport const out = a() + "/" + b();\n',
+      "/node_modules/d3-dsv/package.json": JSON.stringify({
+        name: "d3-dsv",
+        version: "4.0.0",
+        type: "module",
+        main: "index.js",
+      }),
+      "/node_modules/d3-dsv/index.js": 'export const csvParse = () => "installed4";\n',
+    });
+    const { source, loads } = versionedRegistry({ "d3-dsv": DSV });
+    // Registry alone: the explicit range over the manifest's ^2.
+    let r = await bundle({
+      esbuild,
+      files,
+      entry: "/src/main.js",
+      packages: npmPackages({ source }),
+    });
+    expect((await run(r.code)).out).toBe("dsv3/dsv2");
+    // node_modules first: the installed 4.0.0 does not satisfy 3, so the registry gives it;
+    // the bare import still takes the installed copy, as before.
+    r = await bundle({
+      esbuild,
+      files,
+      entry: "/src/main.js",
+      packages: chainPackages(nodeModulesPackages(), npmPackages({ source })),
+    });
+    expect((await run(r.code)).out).toBe("dsv3/installed4");
+    expect(loads).toEqual(["d3-dsv@3", "d3-dsv@^2.0.0", "d3-dsv@3"]);
+    // An installed copy that matches is used.
+    r = await bundle({
+      esbuild,
+      files: await filesOf({
+        "/src/main.js":
+          'import { csvParse } from "npm:d3-dsv@4";\nexport const out = csvParse();\n',
+        "/node_modules/d3-dsv/package.json": JSON.stringify({
+          name: "d3-dsv",
+          version: "4.0.0",
+          type: "module",
+          main: "index.js",
+        }),
+        "/node_modules/d3-dsv/index.js": 'export const csvParse = () => "installed4";\n',
+      }),
+      entry: "/src/main.js",
+      packages: chainPackages(nodeModulesPackages(), npmPackages({ source })),
+    });
+    expect((await run(r.code)).out).toBe("installed4");
+  });
+
+  it("a malformed npm: specifier is a resolve error naming it", async () => {
+    const { source } = versionedRegistry({});
+    for (const spec of ["npm:", "npm:@scope", "npm:@scope/", "npm:pkg@", "npm:/x"]) {
+      const files = await filesOf({ "/src/main.js": `import ${JSON.stringify(spec)};\n` });
+      await expect(
+        bundle({ esbuild, files, entry: "/src/main.js", packages: npmPackages({ source }) }),
+      ).rejects.toThrow(new RegExp(`Could not resolve "${spec}".*malformed npm: specifier`));
+    }
   });
 });
 

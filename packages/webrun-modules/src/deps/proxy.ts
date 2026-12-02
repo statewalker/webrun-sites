@@ -43,9 +43,21 @@ export function depsRoot(importerId: string): string {
  */
 export function depsEntryPath(specifier: string): string {
   if (specifier === "") return "~globals.js"; // the reserved free-globals pseudo-module
-  const { pkg, subpath } = parseSpecifier(specifier);
-  if (!subpath) return `${pkg}/index.js`;
-  return `${pkg}/${subpath.replace(/\.(?:m|c)?[jt]sx?$/i, "")}.js`;
+  const { pkg, version, subpath } = parseSpecifier(specifier);
+  // `npm:<name>@<range>` gets a folder of its own per range, so two ranges of one
+  // package never share a proxy; without a range it is the bare specifier's folder.
+  const dir = version === undefined ? pkg : `${pkg}@${escapeRange(version)}`;
+  if (!subpath) return `${dir}/index.js`;
+  return `${dir}/${subpath.replace(/\.(?:m|c)?[jt]sx?$/i, "")}.js`;
+}
+
+/** A range as a path segment no URL layer re-encodes: every character outside
+ *  `[A-Za-z0-9.~*+-]` (`_` included, so two ranges never meet) becomes `_<hex>`. */
+function escapeRange(range: string): string {
+  return range.replace(
+    /[^A-Za-z0-9.~*+-]/g,
+    (c) => `_${(c.codePointAt(0) as number).toString(16).padStart(2, "0")}`,
+  );
 }
 
 /** Proxy id for one external specifier, in its importer's module-root deps folder.
