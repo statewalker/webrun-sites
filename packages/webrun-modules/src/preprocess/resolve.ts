@@ -71,7 +71,10 @@ export function makeDefaultEndpointResolver(ctx: PreprocessContext): EndpointRes
       const { pkg, version: explicit, subpath } = parseSpecifier(spec);
       // An explicit range (`npm:<name>@<range>`) wins over the importer's manifest.
       const version = explicit ?? (await importerVersion(pkg, ectx.importerId, ctx));
-      const t = await ensurePackage({ pkg, version, subpath }, ctx);
+      const t = await ensurePackage(
+        { pkg, version, subpath, explicit: explicit !== undefined },
+        ctx,
+      );
       return t.id; // canonical id; the served endpoint url is `urlPath(t.id)`
     },
   });
@@ -83,11 +86,16 @@ function matchSource(ref: { pkg: string; version?: string }, ctx: PreprocessCont
   return s;
 }
 
-function reusable(locked: string, spec: string | undefined): boolean {
+/**
+ * Whether the locked version serves `spec`. A dist-tag from an importer's manifest reuses the
+ * locked version; one written in the import (`npm:<name>@<tag>`, `explicit`) is looked up, so
+ * the import gets the version the tag names.
+ */
+function reusable(locked: string, spec: string | undefined, explicit = false): boolean {
   if (!spec) return true;
   if (semver.valid(spec)) return locked === spec;
   if (semver.validRange(spec)) return semver.satisfies(locked, spec);
-  return true; // dist-tag → reuse the locked version
+  return !explicit;
 }
 
 async function cachedManifest(pkgKey: string, ctx: PreprocessContext): Promise<PackageManifest> {
@@ -137,17 +145,20 @@ export async function ensurePackage(
      *  `false` for a caller that only needs the version pinned and the files cached
      *  (`listPackageFiles`), not the entry. */
     checkEntry?: boolean;
+    /** `version` was written in the import (`npm:<name>@<range>`): a dist-tag is looked up
+     *  rather than served by the locked version. */
+    explicit?: boolean;
   },
   ctx: PreprocessContext,
 ): Promise<{ name: string; version: string; file: string; id: string; manifest: PackageManifest }> {
   const name = ref.pkg;
   const checkEntry = ref.checkEntry ?? true;
-  const flight = `pkg:${name}@${ref.version ?? ""}#${ref.subpath ?? ""}${checkEntry ? "" : "!nocheck"}`;
+  const flight = `pkg:${name}@${ref.version ?? ""}#${ref.subpath ?? ""}${checkEntry ? "" : "!nocheck"}${ref.explicit ? "!explicit" : ""}`;
   return singleFlight(ctx, flight, async () => {
     const locked = ctx.lock[name];
     let version: string;
     let manifest: PackageManifest;
-    if (locked && reusable(locked, ref.version)) {
+    if (locked && reusable(locked, ref.version, ref.explicit)) {
       // Honor the lock even on a cold cache — load the *locked* version, not latest.
       version = locked;
       await ensureRawByKey(`${name}@${version}`, ctx);
@@ -592,7 +603,7 @@ export async function resolveCssSpec(
   // directly; an explicit range wins over the importer's manifest.
   const { pkg, version: explicit, subpath } = parseSpecifier(spec);
   const version = explicit ?? (await importerVersion(pkg, fromId, ctx));
-  const t = await ensurePackage({ pkg, version, subpath }, ctx);
+  const t = await ensurePackage({ pkg, version, subpath, explicit: explicit !== undefined }, ctx);
   return { url: relativeUrlCss(fromId, t.id, ctx), id: t.id };
 }
 

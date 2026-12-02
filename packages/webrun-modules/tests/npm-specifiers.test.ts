@@ -18,7 +18,10 @@ function versionedSource(packages: Record<string, Record<string, Record<string, 
       if (!("pkg" in ref)) throw new Error("not a package");
       loads.push(`${ref.pkg}@${ref.version ?? "latest"}`);
       const versions = packages[ref.pkg] ?? {};
-      const version = semver.maxSatisfying(Object.keys(versions), ref.version ?? "*");
+      // One dist-tag, as a registry has them: `legacy` names the oldest version.
+      const range =
+        ref.version === "legacy" ? Object.keys(versions).sort(semver.compare)[0] : ref.version;
+      const version = semver.maxSatisfying(Object.keys(versions), range ?? "*");
       const tree = version && versions[version];
       if (!version || !tree) throw new Error(`no package ${ref.pkg}@${ref.version}`);
       const manifest = { name: ref.pkg, version, ...JSON.parse(tree["/package.json"] ?? "{}") };
@@ -157,6 +160,25 @@ describe("module server with npm: specifiers", () => {
     expect(pin).toContain("dep@1.0.0/index.js");
     expect(bare).toContain("dep@2.0.0/index.js");
     expect(loads).toEqual(expect.arrayContaining(["dep@1", "dep@^2.0.0"]));
+  });
+
+  it("an explicit dist-tag is loaded, not taken from a version already pinned", async () => {
+    const p = await project({
+      "/a.js": 'export { v } from "dep";\n',
+      "/b.js": 'export { v } from "npm:dep@legacy";\n',
+    });
+    const { source, loads } = versionedSource({ dep: DEP });
+    const server = newModuleServer({ cache: new MemFilesApi(), project: p, sources: [source] });
+    // The bare import pins dep to its latest, 2.0.0.
+    await (await server.fetch(new Request("http://h/~/a.js"))).text();
+    const bare = await (await server.fetch(new Request("http://h/~/~deps/dep/index.js"))).text();
+    expect(bare).toContain("dep@2.0.0/index.js");
+    await (await server.fetch(new Request("http://h/~/b.js"))).text();
+    const tagged = await (
+      await server.fetch(new Request("http://h/~/~deps/dep@legacy/index.js"))
+    ).text();
+    expect(tagged).toContain("dep@1.0.0/index.js");
+    expect(loads).toContain("dep@legacy");
   });
 
   it("CSS @import of an npm: specifier honours its range", async () => {

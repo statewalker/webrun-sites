@@ -163,7 +163,9 @@ import "npm:@picocss/pico@2/css/pico.min.css";      // npm:<name>@<range>/<subpa
 whatever comes between the name's `@` and the next `/`: a semver range, an exact version or
 a dist-tag. The version a specifier resolves to is, in order:
 
-1. the explicit range of an `npm:` specifier;
+1. the explicit range of an `npm:` specifier. A locked version serves it only when it
+   satisfies the range; a dist-tag written there (`npm:d3@next`) is always looked up, so the
+   import gets the version the tag names;
 2. for a file of a package, the range its `package.json` gives the dependency (its own
    version for a self-reference);
 3. otherwise the latest (or what `lock` pins).
