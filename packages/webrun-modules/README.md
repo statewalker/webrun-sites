@@ -177,6 +177,14 @@ host-provided name (`provided`) covers its `npm:` spelling too: `npm:react` and
 `npm:react@18` bind to the host's `react`. A malformed `npm:` specifier (`npm:`,
 `npm:@scope`, `npm:pkg@`) throws `malformed npm: specifier "<spec>"`.
 
+Either form throws `invalid package specifier "<spec>"`, and the module importing it is
+answered 500 with that reason, when the name or scope is empty or starts with `.` (`..`,
+`.x`, `@../x`, `npm:..`), when the subpath has a `.`, `..` or empty segment (`react/../x`,
+`react/./x`, `react/a//b`; one trailing `/`, as in `process/`, is fine), or when it holds a
+backslash. Dots inside a name or a file name are ordinary: `lodash.debounce`, `@scope/a.b`,
+`pkg/dist/x.min.js`. Relative specifiers (`./x`, `../y`) are not package specifiers and are
+unaffected.
+
 ### `newModuleServer` options
 
 | Option      | Default                  | Purpose |

@@ -78,7 +78,8 @@ async function resolvePackageEntry(
  * Resolves `spec` as written in `importer`: a path of the same tree (`./x`, `../y.js`,
  * `/z`), a `#imports` alias of the importer's package, or a package found by `packages`
  * (with its `exports`, `module` and `main`): bare (`d3-dsv/x`) or `npm:<name>[@<range>][/<subpath>]`,
- * whose range goes to `packages`. A malformed `npm:` specifier throws.
+ * whose range goes to `packages`. A malformed `npm:` specifier throws, and so does a package
+ * specifier with a dot segment (`react/../x`, `@../x`, `npm:..`): `invalid package specifier`.
  */
 export async function resolveSpecifier(
   spec: string,

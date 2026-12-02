@@ -66,6 +66,48 @@ describe("parseSpecifier", () => {
     for (const spec of ["npm:", "npm:@scope", "npm:@scope/", "npm:pkg@", "npm:/x", "npm:@/x"])
       expect(() => parseSpecifier(spec), spec).toThrow(`malformed npm: specifier "${spec}"`);
   });
+
+  it("refuses dot-segment names and subpaths, naming the specifier", () => {
+    for (const spec of [
+      ".",
+      "..",
+      ".hidden",
+      "@../..",
+      "@../../x",
+      "@./x",
+      "@scope/..",
+      "@scope/.x",
+      "@scope//x",
+      "react/../../x",
+      "react/./x",
+      "react/x/..",
+      "react/a//b",
+      "@scope/pkg/../x",
+      "pkg\\x",
+      "react/a\\..\\b",
+      "npm:..",
+      "npm:.x",
+      "npm:@../..",
+      "npm:@scope/..",
+      "npm:react/../../x",
+      "npm:react@18/./x",
+      "npm:@a/b@1/x/../../y",
+    ])
+      expect(() => parseSpecifier(spec), spec).toThrow(`invalid package specifier "${spec}"`);
+  });
+
+  it("keeps names and subpaths with dots inside", () => {
+    expect(parseSpecifier("lodash.debounce")).toEqual({ pkg: "lodash.debounce" });
+    expect(parseSpecifier("@scope/a.b")).toEqual({ pkg: "@scope/a.b" });
+    expect(parseSpecifier("pkg/dist/x.min.js")).toEqual({ pkg: "pkg", subpath: "dist/x.min.js" });
+    expect(parseSpecifier("pkg/.well-known/x")).toEqual({ pkg: "pkg", subpath: ".well-known/x" });
+    expect(parseSpecifier("process/")).toEqual({ pkg: "process" });
+    expect(parseSpecifier("npm:lodash.debounce@4/x.js")).toEqual({
+      pkg: "lodash.debounce",
+      version: "4",
+      subpath: "x.js",
+    });
+  });
 });
 
 describe("depsEntryPath with npm: specifiers", () => {
@@ -128,6 +170,18 @@ describe("module server with npm: specifiers", () => {
     expect(p1).toContain("dep@1.0.0/index.js");
     expect(p2).toContain("dep@2.0.0/index.js");
     expect(px).toContain("dep@1.0.0/x.js");
+  });
+
+  it("a module importing a dot-segment specifier fails, naming it", async () => {
+    for (const spec of ["react/../../x", "@../../x", "npm:.."]) {
+      const p = await project({ "/app.js": `import ${JSON.stringify(spec)};\n` });
+      const { source, loads } = versionedSource({ react: DEP });
+      const server = newModuleServer({ cache: new MemFilesApi(), project: p, sources: [source] });
+      const res = await server.fetch(new Request("http://h/~/app.js"));
+      expect(res.status, spec).toBe(500);
+      expect(await res.text(), spec).toContain(`invalid package specifier "${spec}"`);
+      expect(loads, spec).toEqual([]);
+    }
   });
 
   it("an explicit range wins over the importing package's manifest", async () => {

@@ -52,20 +52,45 @@ export async function readManifest(
   }
 }
 
-/** `react` → `{ name: "react" }`; `@a/b/c.js` → `{ name: "@a/b", subpath: "c.js" }`. */
+/**
+ * `react` → `{ name: "react" }`; `@a/b/c.js` → `{ name: "@a/b", subpath: "c.js" }`. Throws
+ * `invalid package specifier "<spec>"` for a name that is not a package's (see
+ * {@link assertPackagePath}).
+ */
 export function parsePackageSpecifier(spec: string): { name: string; subpath?: string } {
   const parts = spec.split("/");
   const n = spec.startsWith("@") ? 2 : 1;
   const name = parts.slice(0, n).join("/");
   const subpath = parts.slice(n).join("/");
+  assertPackagePath(spec, name, subpath);
   return subpath ? { name, subpath } : { name };
+}
+
+/**
+ * Refuses, as `invalid package specifier "<spec>"`, a name or scope that is empty or starts
+ * with `.` (`.`, `..`, `.x`, `@../x`), a subpath with a `.`, `..` or empty segment
+ * (`react/../x`, `react/./x`, `react/a//b`; one trailing `/` is allowed, `process/`), and a
+ * backslash anywhere: none names a package, and joined to `node_modules` they would leave it.
+ */
+function assertPackagePath(spec: string, name: string, subpath: string): void {
+  const names = name.startsWith("@") ? name.slice(1).split("/") : [name];
+  const segments = subpath.split("/");
+  if (segments.at(-1) === "") segments.pop();
+  if (
+    name.includes("\\") ||
+    subpath.includes("\\") ||
+    names.some((n) => n === "" || n.startsWith(".")) ||
+    segments.some((s) => s === "" || s === "." || s === "..")
+  )
+    throw new Error(`invalid package specifier "${spec}"`);
 }
 
 /**
  * `npm:<name>[@<range>][/<subpath>]`, the notation of Observable notebooks: `npm:d3-dsv@3`
  * → `{ name: "d3-dsv", range: "3" }`, `npm:@observablehq/plot/dist/x.js` → `{ name:
  * "@observablehq/plot", subpath: "dist/x.js" }`. The range is whatever comes between the name's
- * `@` and the next `/` (a semver range, a version or a dist-tag). Throws for a malformed one.
+ * `@` and the next `/` (a semver range, a version or a dist-tag). Throws for a malformed one, and
+ * for dot segments as {@link parsePackageSpecifier} does.
  */
 export function parseNpmSpecifier(spec: string): {
   name: string;
@@ -82,5 +107,6 @@ export function parseNpmSpecifier(spec: string): {
   const range = at < 0 ? undefined : head.slice(at + 1);
   const valid = scoped ? /^@[^/@\s]+\/[^/@\s]+$/ : /^[^/@\s]+$/;
   if (!valid.test(name) || range === "") throw new Error(`malformed npm: specifier "${spec}"`);
+  assertPackagePath(spec, name, subpath);
   return { name, ...(range ? { range } : {}), ...(subpath ? { subpath } : {}) };
 }

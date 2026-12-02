@@ -6,18 +6,36 @@
  * notation of Observable notebooks (`npm:d3-dsv@3`, `npm:@observablehq/plot`), whose range
  * is whatever comes between the name's `@` and the next `/` (a semver range, a version or
  * a dist-tag). A malformed `npm:` specifier throws.
+ *
+ * Either form throws `invalid package specifier "<spec>"` for a name or scope starting with
+ * `.` (`.`, `..`, `.x`, `@../x`), a subpath holding a `.` or `..` segment or an empty one
+ * (`react/../x`, `react/./x`, `react/a//b`; one trailing `/` is allowed, `process/`), and a
+ * backslash anywhere: none of them names a package, and joined to a folder they would leave it.
  */
 export function parseSpecifier(spec: string): { pkg: string; version?: string; subpath?: string } {
-  if (spec.startsWith("npm:")) return parseNpmSpecifier(spec);
+  const parsed = spec.startsWith("npm:") ? parseNpmSpecifier(spec) : parseBareSpecifier(spec);
+  if (!isSafePackagePath(parsed.pkg, parsed.subpath ?? ""))
+    throw new Error(`invalid package specifier "${spec}"`);
+  return parsed;
+}
+
+function parseBareSpecifier(spec: string): { pkg: string; subpath?: string } {
   const parts = spec.split("/");
-  if (spec.startsWith("@")) {
-    const pkg = parts.slice(0, 2).join("/");
-    const subpath = parts.slice(2).join("/");
-    return subpath ? { pkg, subpath } : { pkg };
-  }
-  const [pkg, ...rest] = parts;
-  const subpath = rest.join("/");
+  const n = spec.startsWith("@") ? 2 : 1;
+  const pkg = parts.slice(0, n).join("/");
+  const subpath = parts.slice(n).join("/");
   return subpath ? { pkg, subpath } : { pkg };
+}
+
+/** No empty name part nor one starting with `.`, no `.`, `..` or empty subpath segment (but a trailing
+ *  `/`), no backslash. */
+function isSafePackagePath(pkg: string, subpath: string): boolean {
+  if (pkg.includes("\\") || subpath.includes("\\")) return false;
+  const names = pkg.startsWith("@") ? pkg.slice(1).split("/") : [pkg];
+  if (names.some((n) => n === "" || n.startsWith("."))) return false;
+  const segments = subpath.split("/");
+  if (segments.at(-1) === "") segments.pop();
+  return segments.every((s) => s !== "" && s !== "." && s !== "..");
 }
 
 function parseNpmSpecifier(spec: string): { pkg: string; version?: string; subpath?: string } {
