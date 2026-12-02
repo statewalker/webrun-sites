@@ -1,5 +1,13 @@
 # @statewalker/webrun-site-builder
 
+## 0.3.1
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: dist/index.js
+
 ## 0.3.0
 
 ### Minor Changes

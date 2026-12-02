@@ -1,5 +1,13 @@
 # @statewalker/webrun-tailwind
 
+## 0.5.2
+
+### Patch Changes
+
+- 2aebc65: Ships tailwindcss 4.3.5's stylesheets (`TAILWIND_VERSION` is `"4.3.5"`; the stylesheets themselves are unchanged from 4.3.3).
+- Updated dependencies
+  - @statewalker/webrun-modules@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes
