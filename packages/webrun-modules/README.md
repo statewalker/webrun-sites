@@ -183,7 +183,9 @@ answered 500 with that reason, when the name or scope is empty or starts with `.
 `react/./x`, `react/a//b`; one trailing `/`, as in `process/`, is fine), or when it holds a
 backslash. Dots inside a name or a file name are ordinary: `lodash.debounce`, `@scope/a.b`,
 `pkg/dist/x.min.js`. Relative specifiers (`./x`, `../y`) are not package specifiers and are
-unaffected.
+unaffected. The check is for names resolved as packages: a host-provided name is matched as
+written first (`provided` may hold `@/lib`), and a custom `resolveEndpoint` gets any specifier;
+their `~deps` proxy paths refuse only a `.` or `..` segment and a backslash.
 
 ### `newModuleServer` options
 

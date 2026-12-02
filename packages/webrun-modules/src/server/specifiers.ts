@@ -13,8 +13,22 @@
  * backslash anywhere: none of them names a package, and joined to a folder they would leave it.
  */
 export function parseSpecifier(spec: string): { pkg: string; version?: string; subpath?: string } {
-  const parsed = spec.startsWith("npm:") ? parseNpmSpecifier(spec) : parseBareSpecifier(spec);
+  const parsed = splitSpecifier(spec);
   if (!isSafePackagePath(parsed.pkg, parsed.subpath ?? ""))
+    throw new Error(`invalid package specifier "${spec}"`);
+  return parsed;
+}
+
+/**
+ * {@link parseSpecifier}'s split without the package-name check, for names that are not
+ * resolved as packages: a host-provided name or a custom resolver's specifier (`@/lib`) is the
+ * host's own. Only what would leave a folder is refused (a `.` or `..` segment, a backslash):
+ * the result still becomes a proxy path.
+ */
+export function splitSpecifier(spec: string): { pkg: string; version?: string; subpath?: string } {
+  const parsed = spec.startsWith("npm:") ? parseNpmSpecifier(spec) : parseBareSpecifier(spec);
+  const segments = `${parsed.pkg}/${parsed.subpath ?? ""}`.split("/");
+  if (spec.includes("\\") || segments.some((s) => s === "." || s === ".."))
     throw new Error(`invalid package specifier "${spec}"`);
   return parsed;
 }

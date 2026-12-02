@@ -263,3 +263,45 @@ describe("module server with npm: specifiers", () => {
     expect(proxy).toContain('globalThis.__webrunHostRegistry.get("react")');
   });
 });
+
+// #112 gate: the package-name check applies to package resolution only. A host-provided name
+// and a custom resolver's specifier are the host's own names, matched before any parsing.
+describe("names that are not package names, before package resolution", () => {
+  it("a host-provided alias-style name (@/lib) still binds to the host", async () => {
+    const registry = newHostRegistry({ "@/lib": { hello: "host" } });
+    const p = new MemFilesApi();
+    await p.write("/app.ts", [
+      enc.encode('import { hello } from "@/lib";\nexport const h = hello;\n'),
+    ]);
+    const server = newModuleServer({ cache: new MemFilesApi(), project: p, provided: registry });
+    const res = await server.fetch(new Request("http://h/~/app.ts"));
+    expect(res.status).toBe(200);
+    const code = await res.text();
+    expect(code).toContain("./~deps/@/lib/index.js");
+    const proxy = await (await server.fetch(new Request("http://h/~/~deps/@/lib/index.js"))).text();
+    expect(proxy).toContain('globalThis.__webrunHostRegistry.get("@/lib")');
+  });
+
+  it("a custom resolver still gets an alias-style specifier", async () => {
+    const p = new MemFilesApi();
+    await p.write("/app.ts", [enc.encode('import { x } from "@/x";\nexport const y = x;\n')]);
+    const server = newModuleServer({
+      cache: new MemFilesApi(),
+      project: p,
+      resolveEndpoint: {
+        resolve: async (spec: string) => ({
+          kind: "cdn" as const,
+          url: `https://cdn.example/${spec}`,
+        }),
+      },
+    });
+    expect((await server.fetch(new Request("http://h/~/app.ts"))).status).toBe(200);
+    const proxy = await (await server.fetch(new Request("http://h/~/~deps/@/x/index.js"))).text();
+    expect(proxy).toContain("https://cdn.example/@/x");
+  });
+
+  it("a proxy path still refuses what would leave its folder", () => {
+    for (const spec of ["react/../x", "react/./x", "a\\b", ".."])
+      expect(() => depsEntryPath(spec)).toThrow(/invalid package specifier/);
+  });
+});
