@@ -60,3 +60,27 @@ export function parsePackageSpecifier(spec: string): { name: string; subpath?: s
   const subpath = parts.slice(n).join("/");
   return subpath ? { name, subpath } : { name };
 }
+
+/**
+ * `npm:<name>[@<range>][/<subpath>]`, the notation of Observable notebooks: `npm:d3-dsv@3`
+ * → `{ name: "d3-dsv", range: "3" }`, `npm:@observablehq/plot/dist/x.js` → `{ name:
+ * "@observablehq/plot", subpath: "dist/x.js" }`. The range is whatever comes between the name's
+ * `@` and the next `/` (a semver range, a version or a dist-tag). Throws for a malformed one.
+ */
+export function parseNpmSpecifier(spec: string): {
+  name: string;
+  range?: string;
+  subpath?: string;
+} {
+  const rest = spec.slice("npm:".length);
+  const scoped = rest.startsWith("@");
+  const slash = scoped ? rest.indexOf("/", rest.indexOf("/") + 1) : rest.indexOf("/");
+  const head = slash < 0 ? rest : rest.slice(0, slash);
+  const subpath = slash < 0 ? "" : rest.slice(slash + 1);
+  const at = head.indexOf("@", scoped ? 1 : 0);
+  const name = at < 0 ? head : head.slice(0, at);
+  const range = at < 0 ? undefined : head.slice(at + 1);
+  const valid = scoped ? /^@[^/@\s]+\/[^/@\s]+$/ : /^[^/@\s]+$/;
+  if (!valid.test(name) || range === "") throw new Error(`malformed npm: specifier "${spec}"`);
+  return { name, ...(range ? { range } : {}), ...(subpath ? { subpath } : {}) };
+}

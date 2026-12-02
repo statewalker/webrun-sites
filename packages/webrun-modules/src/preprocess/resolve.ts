@@ -42,9 +42,14 @@ async function collect(chunks: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
 
 /** The registry key a name binds to: the exact name, else its package root (so both
  *  `react` and `react/jsx-runtime` bind to the `react` instance). A Node builtin also
- *  matches its other spelling (`crypto` ⇄ `node:crypto`). */
+ *  matches its other spelling (`crypto` ⇄ `node:crypto`), and `npm:<name>[@<range>][/<subpath>]`
+ *  is looked up as the bare `<name>[/<subpath>]` (the host's instance, whatever the range). */
 export function providedKey(name: string, ctx: PreprocessContext): string | undefined {
   if (name === "") return undefined;
+  if (name.startsWith("npm:")) {
+    const { pkg, subpath } = parseSpecifier(name);
+    return providedKey(subpath ? `${pkg}/${subpath}` : pkg, ctx);
+  }
   const builtin = nodeBuiltinName(name);
   const names =
     builtin === undefined ? [name] : [name, name.startsWith("node:") ? builtin : `node:${builtin}`];
@@ -63,9 +68,13 @@ export function makeDefaultEndpointResolver(ctx: PreprocessContext): EndpointRes
   return newDefaultEndpointResolver({
     providedNames: (n) => (n === "" ? false : providedNames(n, ctx)),
     localUrl: async (spec, ectx) => {
-      const { pkg, subpath } = parseSpecifier(spec);
-      const version = await importerVersion(pkg, ectx.importerId, ctx);
-      const t = await ensurePackage({ pkg, version, subpath }, ctx);
+      const { pkg, version: explicit, subpath } = parseSpecifier(spec);
+      // An explicit range (`npm:<name>@<range>`) wins over the importer's manifest.
+      const version = explicit ?? (await importerVersion(pkg, ectx.importerId, ctx));
+      const t = await ensurePackage(
+        { pkg, version, subpath, explicit: explicit !== undefined },
+        ctx,
+      );
       return t.id; // canonical id; the served endpoint url is `urlPath(t.id)`
     },
   });
@@ -77,11 +86,16 @@ function matchSource(ref: { pkg: string; version?: string }, ctx: PreprocessCont
   return s;
 }
 
-function reusable(locked: string, spec: string | undefined): boolean {
+/**
+ * Whether the locked version serves `spec`. A dist-tag from an importer's manifest reuses the
+ * locked version; one written in the import (`npm:<name>@<tag>`, `explicit`) is looked up, so
+ * the import gets the version the tag names.
+ */
+function reusable(locked: string, spec: string | undefined, explicit = false): boolean {
   if (!spec) return true;
   if (semver.valid(spec)) return locked === spec;
   if (semver.validRange(spec)) return semver.satisfies(locked, spec);
-  return true; // dist-tag → reuse the locked version
+  return !explicit;
 }
 
 async function cachedManifest(pkgKey: string, ctx: PreprocessContext): Promise<PackageManifest> {
@@ -131,17 +145,20 @@ export async function ensurePackage(
      *  `false` for a caller that only needs the version pinned and the files cached
      *  (`listPackageFiles`), not the entry. */
     checkEntry?: boolean;
+    /** `version` was written in the import (`npm:<name>@<range>`): a dist-tag is looked up
+     *  rather than served by the locked version. */
+    explicit?: boolean;
   },
   ctx: PreprocessContext,
 ): Promise<{ name: string; version: string; file: string; id: string; manifest: PackageManifest }> {
   const name = ref.pkg;
   const checkEntry = ref.checkEntry ?? true;
-  const flight = `pkg:${name}@${ref.version ?? ""}#${ref.subpath ?? ""}${checkEntry ? "" : "!nocheck"}`;
+  const flight = `pkg:${name}@${ref.version ?? ""}#${ref.subpath ?? ""}${checkEntry ? "" : "!nocheck"}${ref.explicit ? "!explicit" : ""}`;
   return singleFlight(ctx, flight, async () => {
     const locked = ctx.lock[name];
     let version: string;
     let manifest: PackageManifest;
-    if (locked && reusable(locked, ref.version)) {
+    if (locked && reusable(locked, ref.version, ref.explicit)) {
       // Honor the lock even on a cold cache — load the *locked* version, not latest.
       version = locked;
       await ensureRawByKey(`${name}@${version}`, ctx);
@@ -582,10 +599,11 @@ export async function resolveCssSpec(
     const id = await resolveRelativeId(fromId, spec, ctx);
     return { url: relativeUrlCss(fromId, id, ctx), id };
   }
-  // Bare package specifier (e.g. "some-pkg/reset.css") — resolve directly.
-  const { pkg, subpath } = parseSpecifier(spec);
-  const version = await importerVersion(pkg, fromId, ctx);
-  const t = await ensurePackage({ pkg, version, subpath }, ctx);
+  // Package specifier (e.g. "some-pkg/reset.css", "npm:some-pkg@2/reset.css") — resolve
+  // directly; an explicit range wins over the importer's manifest.
+  const { pkg, version: explicit, subpath } = parseSpecifier(spec);
+  const version = explicit ?? (await importerVersion(pkg, fromId, ctx));
+  const t = await ensurePackage({ pkg, version, subpath, explicit: explicit !== undefined }, ctx);
   return { url: relativeUrlCss(fromId, t.id, ctx), id: t.id };
 }
 

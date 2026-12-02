@@ -1,4 +1,6 @@
 import type { Source } from "@statewalker/webrun-modules";
+import satisfies from "semver/functions/satisfies.js";
+import validRange from "semver/ranges/valid.js";
 import { dirOf, readManifest } from "./paths.js";
 import type { Importer, Mount, PackageStore } from "./types.js";
 
@@ -14,6 +16,10 @@ const mountPrefix = (name: string, version: string | undefined) =>
  * `node_modules/.pnpm`, which Node reaches through the symlink's real path and a FilesApi
  * cannot see. When the walk finds nothing, each ancestor's `node_modules/.pnpm/node_modules`
  * (pnpm's hoisted links to every installed package) is tried too.
+ *
+ * With an explicit range (`npm:<name>@<range>`), a copy whose version does not satisfy it is
+ * passed over (a dist-tag or another non-semver range matches none), so a store chained after
+ * this one gets the package.
  */
 export function nodeModulesPackages(): PackageStore {
   const mounts = new Map<string, Mount>();
@@ -34,16 +40,21 @@ export function nodeModulesPackages(): PackageStore {
     }
   };
   return {
-    async get(name, importer) {
+    async get(name, importer, range) {
+      if (range !== undefined && !validRange(range)) return undefined;
+      const matches = (m: Mount | undefined): m is Mount =>
+        !!m &&
+        (range === undefined ||
+          (typeof m.manifest?.version === "string" && satisfies(m.manifest.version, range)));
       const files = importer.mount.files;
       const dirs = ancestors(importer.path);
       for (const dir of dirs) {
         const m = await at(files, `${dir}/node_modules/${name}`, name);
-        if (m) return m;
+        if (matches(m)) return m;
       }
       for (const dir of dirs) {
         const m = await at(files, `${dir}/node_modules/.pnpm/node_modules/${name}`, name);
-        if (m) return m;
+        if (matches(m)) return m;
       }
       return undefined;
     },
@@ -70,8 +81,9 @@ function rangeFor(name: string, importer: Importer): string | undefined {
 /**
  * Packages fetched on demand (default: the npm registry, through webrun-modules'
  * `npmRegistrySource`) and kept in memory: each one is its own FilesApi tree. The
- * version is the range the importer's `package.json` declares (the project's for the
- * project's files), else the latest; one range loads once.
+ * version is the explicit range of an `npm:<name>@<range>` specifier, else the range the
+ * importer's `package.json` declares (the project's for the project's files), else the
+ * latest; one range loads once.
  */
 export function npmPackages(opts: { source?: Source } = {}): PackageStore {
   // Loaded only when used: a bundle of the bundler that brings its own source stays small.
@@ -86,8 +98,8 @@ export function npmPackages(opts: { source?: Source } = {}): PackageStore {
   const byRange = new Map<string, Promise<Mount>>();
   const byVersion = new Map<string, Mount>();
   return {
-    get(name, importer) {
-      const range = rangeFor(name, importer);
+    get(name, importer, explicit) {
+      const range = explicit ?? rangeFor(name, importer);
       const key = `${name}@${range ?? "latest"}`;
       let mount = byRange.get(key);
       if (!mount) {
@@ -109,11 +121,13 @@ export function npmPackages(opts: { source?: Source } = {}): PackageStore {
 /** The first store that has the package wins (`node_modules` first, then the registry). */
 export function chainPackages(...stores: PackageStore[]): PackageStore {
   return {
-    async get(name, importer) {
+    async get(name, importer, range) {
       let failure: unknown;
       for (const s of stores) {
         try {
-          const m = await s.get(name, importer);
+          const m = await (range === undefined
+            ? s.get(name, importer)
+            : s.get(name, importer, range));
           if (m) return m;
         } catch (e) {
           failure ??= e; // the next store may still have it

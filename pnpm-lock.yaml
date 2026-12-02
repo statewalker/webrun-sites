@@ -523,6 +523,9 @@ importers:
       resolve.exports:
         specifier: 'catalog:'
         version: 2.0.3
+      semver:
+        specifier: 'catalog:'
+        version: 7.8.5
     devDependencies:
       '@jridgewell/trace-mapping':
         specifier: 'catalog:'
@@ -533,6 +536,9 @@ importers:
       '@statewalker/webrun-files-mem':
         specifier: 'catalog:'
         version: 0.12.0
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.8.0
       esbuild-wasm:
         specifier: 'catalog:'
         version: 0.28.2

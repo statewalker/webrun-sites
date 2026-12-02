@@ -44,7 +44,8 @@
   "dependencies": {
     "@statewalker/webrun-files": "catalog:",
     "@statewalker/webrun-modules": "workspace:^",
-    "resolve.exports": "catalog:"
+    "resolve.exports": "catalog:",
+    "semver": "catalog:"
   },
   "peerDependencies": {
     "esbuild-wasm": "catalog:peers"
@@ -53,6 +54,7 @@
     "@jridgewell/trace-mapping": "catalog:",
     "@statewalker/webrun-files-browser": "catalog:",
     "@statewalker/webrun-files-mem": "catalog:",
+    "@types/semver": "catalog:",
     "esbuild-wasm": "catalog:",
     "playwright": "catalog:",
     "rimraf": "catalog:",

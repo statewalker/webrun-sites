@@ -99,7 +99,7 @@ const { code, map } = await transpile(source, { esbuild, path: "~/src/f.ts", low
 | `entry` | | the entry module, a project path (give this or `entries`) |
 | `entries` | | several entry modules bundled in one run: paths (outputs named after the files) or `{ name: path }`; read the outputs from `files` |
 | `splitting` | `true` | with `entries`: modules two or more entries import go to shared `chunk-<hash>.js` files (ESM only) |
-| `packages` | `nodeModulesPackages()` | where bare specifiers go |
+| `packages` | `nodeModulesPackages()` | a `PackageStore`: where package specifiers (bare and `npm:`) go |
 | `external` | `[]` | specifiers kept as imports; `"x:*"` is a prefix. `http(s):`/`data:` always are |
 | `modules` | | modules the host supplies by specifier (a record, or a function returning source or `undefined`); mapped as `virtual:<specifier>` |
 | `inject` | | modules whose exports replace same-named globals in every file (esbuild `inject`), resolved like imports |
@@ -113,12 +113,48 @@ const { code, map } = await transpile(source, { esbuild, path: "~/src/f.ts", low
 
 ## Examples
 
+### Package specifiers: bare and `npm:`
+
+Imports name packages in two forms, and both resolve through `packages`:
+
+```ts
+import { greet } from "esm-pkg";                 // bare
+import * as Plot from "npm:@observablehq/plot";  // npm:<name>
+import { csvParse } from "npm:d3-dsv@3";         // npm:<name>@<range>
+import { dot } from "npm:@observablehq/plot/dot"; // npm:<name>/<subpath>
+```
+
+`npm:<name>[@<range>][/<subpath>]` is the notation of Observable notebooks. Its range is
+whatever comes between the name's `@` and the next `/`: a semver range, an exact version or a
+dist-tag. A malformed one (`npm:`, `npm:@scope`, `npm:pkg@`) fails the bundle with
+`Could not resolve "<spec>" (imported by …): malformed npm: specifier "<spec>"`. A bare
+specifier never carries a version (`pkg@1` is a package named `pkg@1`, as in Node).
+
 ### Packages from the registry, at the versions the project asks for
 
-`npmPackages()` takes each package at the range the importer's `package.json` declares (the
-project's for project files, the package's own for its dependencies), else the latest. One range
-loads once, and two ranges that land on one version share it. Pass `source` to fetch from
-elsewhere (any `@statewalker/webrun-modules` `Source`).
+`npmPackages()` takes each package at the explicit range of an `npm:<name>@<range>` specifier,
+else at the range the importer's `package.json` declares (the project's for project files, the
+package's own for its dependencies), else the latest. One range loads once, and two ranges that
+land on one version share it. Pass `source` to fetch from elsewhere (any
+`@statewalker/webrun-modules` `Source`).
+
+`nodeModulesPackages()` passes over an installed copy whose version does not satisfy an explicit
+range (a dist-tag, which no installed version can be checked against, matches none), so with
+`chainPackages(nodeModulesPackages(), npmPackages())` an `npm:d3-dsv@3` import fetches 3.x from
+the registry when `node_modules` holds 4.x. Bare imports take the installed copy as before.
+
+### Your own `PackageStore`
+
+```ts
+interface PackageStore {
+  get(name: string, importer: Importer, range?: string): Promise<Mount | undefined>;
+}
+```
+
+`get` returns the package `name` as the importing file (`importer`) sees it, or `undefined`.
+`range` is passed only for an `npm:<name>@<range>` specifier and should win over whatever the
+store would otherwise pick; a store that ignores it still works for bare specifiers.
+`chainPackages` passes it to each store in turn.
 
 ### The host supplies its runtime's modules
 
@@ -156,8 +192,8 @@ bundles a project stored in OPFS with esbuild-wasm and checks the same.
 ### One esbuild pass, one plugin
 
 The bundler is an esbuild plugin. `onResolve` resolves every specifier (relative paths with
-extension and `index` resolution, `./x.js` written for `./x.ts`, `#imports`, packages with their
-`exports` conditions, `module` and `main`) and names the file by its id; `onLoad` reads it from its
+extension and `index` resolution, `./x.js` written for `./x.ts`, `#imports`, bare and `npm:`
+package specifiers with their `exports` conditions, `module` and `main`) and names the file by its id; `onLoad` reads it from its
 FilesApi. esbuild does the rest. There is no intermediate file, so there is no intermediate map
 to lose.
 
@@ -206,7 +242,8 @@ they have no mapping. Every other line maps to a file.
 ### Dependencies
 
 `@statewalker/webrun-files` (FilesApi), `@statewalker/webrun-modules` (the npm registry `Source`,
-loaded only when `npmPackages()` falls back to it), `resolve.exports` (`exports`/`imports` maps);
+loaded only when `npmPackages()` falls back to it), `resolve.exports` (`exports`/`imports` maps),
+`semver` (`satisfies`/`validRange` only, for `nodeModulesPackages` and explicit ranges);
 `esbuild-wasm` as a peer.
 
 ## License
