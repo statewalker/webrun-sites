@@ -1,5 +1,9 @@
 # site-builder-demo
 
+## Used by the platform
+
+No platform app uses `webrun-site-builder` or `webrun-site-host` yet. The [Code studio](https://github.com/statewalker/statewalker-platform/tree/main/apps/code-studio) app of statewalker-platform uses the rest of webrun-sites, the build engine, the bundler and the module server, through its [`org.statewalker.build`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build), [`org.statewalker.build-bundle`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-bundle) and [`org.statewalker.build-modules`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-modules) fragments; see the [root README](../../README.md#used-by-the-platform).
+
 ## What it is
 
 A Vite + TypeScript app that mounts a complete in-browser HTTP site

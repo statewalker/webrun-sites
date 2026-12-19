@@ -1,5 +1,9 @@
 # @statewalker/document-index-example (private)
 
+## Used by the platform
+
+The [Code studio](https://github.com/statewalker/statewalker-platform/tree/main/apps/code-studio) app of statewalker-platform shows the build engine at work: its [`org.statewalker.build`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build) fragment builds a project incrementally as its files change and shows the problems it finds.
+
 ## What it is
 
 A worked example of incremental document indexing: PDFs in a `FilesApi` folder are extracted,
