@@ -30,8 +30,8 @@ Two more builder fragments use webrun-sites but are in no app yet:
 [`org.statewalker.build-astro`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-astro)
 (an Astro site for Cloudflare) and
 [`org.statewalker.build-notebooks`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-notebooks)
-(notebooks as pages). No platform app uses `webrun-site-builder`, `webrun-site-host` or
-`webrun-tailwind` yet.
+(notebooks as pages). No platform app uses `webrun-site-builder`, `webrun-site-host`,
+`webrun-tailwind` or `webrun-modules-build` yet.
 
 ## Layout
 
