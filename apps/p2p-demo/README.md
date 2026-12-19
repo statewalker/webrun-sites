@@ -1,5 +1,9 @@
 # p2p-demo
 
+## Used by the platform
+
+No platform app uses `webrun-site-builder` or `webrun-site-host` yet. The [Code studio](https://github.com/statewalker/statewalker-platform/tree/main/apps/code-studio) app of statewalker-platform uses three other webrun-sites packages, the build engine (`webrun-builder`), the bundler (`webrun-bundler`) and the module server (`webrun-modules`), through its [`org.statewalker.build`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build), [`org.statewalker.build-bundle`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-bundle) and [`org.statewalker.build-modules`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-modules) fragments; see the [root README](../../README.md#used-by-the-platform).
+
 ## What it is
 
 End-to-end demonstration that browser pages, told only that they belong to

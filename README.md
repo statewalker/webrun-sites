@@ -16,6 +16,23 @@ All file access goes through the `FilesApi` interface of `@statewalker/webrun-fi
 so the same code runs against a real file system, an in-memory tree, or browser
 storage. The public packages are published to npm under `@statewalker/*`.
 
+## Used by the platform
+
+The demos under `apps/` each show one package. The
+[statewalker-platform](https://github.com/statewalker/statewalker-platform) app that shows them
+working together is:
+
+| Platform app | Fragments using webrun-sites | What it shows |
+| --- | --- | --- |
+| [Code studio](https://github.com/statewalker/statewalker-platform/tree/main/apps/code-studio) | [`org.statewalker.build`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build) (`webrun-builder`), [`org.statewalker.build-bundle`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-bundle) (`webrun-builder`, `webrun-bundler`), [`org.statewalker.build-modules`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-modules) (`webrun-builder`, `webrun-modules`) | A project built incrementally in the browser as its files change, into one server bundle or into ES modules a browser loads, with a Problems view and a preview of the built page. |
+
+Two more builder fragments use webrun-sites but are in no app yet:
+[`org.statewalker.build-astro`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-astro)
+(an Astro site for Cloudflare) and
+[`org.statewalker.build-notebooks`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-notebooks)
+(notebooks as pages). No platform app uses `webrun-site-builder`, `webrun-site-host`,
+`webrun-tailwind` or `webrun-modules-build` yet.
+
 ## Layout
 
 ```
