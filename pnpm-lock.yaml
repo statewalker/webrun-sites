@@ -62,13 +62,13 @@ catalogs:
       version: 0.1.4
     '@statewalker/indexer-fulltext':
       specifier: ^0.1.3
-      version: 0.1.6
+      version: 0.1.7
     '@statewalker/indexer-mem-minisearch':
       specifier: ^0.1.3
       version: 0.1.5
     '@statewalker/indexer-vector':
       specifier: ^0.1.3
-      version: 0.1.6
+      version: 0.1.7
     '@statewalker/webrun-files':
       specifier: ^0.12.0
       version: 0.12.1
@@ -229,13 +229,13 @@ importers:
         version: 0.1.4
       '@statewalker/indexer-fulltext':
         specifier: 'catalog:'
-        version: 0.1.6
+        version: 0.1.7
       '@statewalker/indexer-mem-minisearch':
         specifier: 'catalog:'
         version: 0.1.5
       '@statewalker/indexer-vector':
         specifier: 'catalog:'
-        version: 0.1.6
+        version: 0.1.7
       '@statewalker/webrun-builder':
         specifier: workspace:^
         version: link:../../packages/webrun-builder
@@ -1609,8 +1609,8 @@ packages:
   '@statewalker/indexer-core@0.1.4':
     resolution: {integrity: sha512-IgsukcAiIGPLMwinp8S0/OY0IrXoJxjOqy0iJeTEdMlglx529/fl9W4+P3fO8wiO1+CjLgsjcfMHDosTG+2ZWw==}
 
-  '@statewalker/indexer-fulltext@0.1.6':
-    resolution: {integrity: sha512-zDLvig3WLax7QcMzHAVXpfqPFo+QrTo5SZLLwUk5BG4j/pRcGMURmRcF6seYPnzonyOq0ddof3MOnmFiIhCIbg==}
+  '@statewalker/indexer-fulltext@0.1.7':
+    resolution: {integrity: sha512-dLcR2lL06/Zl8Gl/kmM65fNffbtX5YMuwvgyaOo79sGpvNK3+8buA/oF1rMvOOA0iWUTbNdvIQ2tUduqeRdI9g==}
 
   '@statewalker/indexer-mem-minisearch@0.1.5':
     resolution: {integrity: sha512-6/i//Bm6T8tvILkPH5xooMY9ybZU9BWRbdcg+hfOIVB4vr4OQgQMOB3J/4sQQtJpslqwSXyzge4LVhX1HyH9MQ==}
@@ -1618,8 +1618,8 @@ packages:
   '@statewalker/indexer-mem@0.1.5':
     resolution: {integrity: sha512-BQE0ss8AlpInp8G/QGTUW6Qw8KGNNemoQW5iNIQcjjUPzijA6p4xTdGQ/0CsTC0gSI9+gcDn6iczKSsUMtUrtw==}
 
-  '@statewalker/indexer-vector@0.1.6':
-    resolution: {integrity: sha512-/ZLcaeF4XnaJXy/+gMS/pRDk7AENMYZpjUJctLXJqS7mUP9tHIKuoUHqspxiXBLCGBAnHNeoviAW5TfvwBCF4A==}
+  '@statewalker/indexer-vector@0.1.7':
+    resolution: {integrity: sha512-4mE2AQAy4yHaOD1htom3S0GKjfGCrIcUxbPM0M5KLfRcDRKfR6/3HJTyGnMh7Cj/1jN6CGZW67CDGjFaSlGfCg==}
 
   '@statewalker/webrun-files-browser@0.12.1':
     resolution: {integrity: sha512-QZRhk9CXW1hGKFANlZq+LzQTngQ7ntr9Wc7D/Bd/LVMrvAuNQSUZV3pe2VSkzkyCDTC2DiBSHni8lRcyETT3fA==}
@@ -4806,10 +4806,10 @@ snapshots:
   '@statewalker/indexer-core@0.1.4':
     dependencies:
       '@statewalker/indexer-api': 0.1.6
-      '@statewalker/indexer-fulltext': 0.1.6
-      '@statewalker/indexer-vector': 0.1.6
+      '@statewalker/indexer-fulltext': 0.1.7
+      '@statewalker/indexer-vector': 0.1.7
 
-  '@statewalker/indexer-fulltext@0.1.6':
+  '@statewalker/indexer-fulltext@0.1.7':
     dependencies:
       '@statewalker/indexer-api': 0.1.6
 
@@ -4817,7 +4817,7 @@ snapshots:
     dependencies:
       '@statewalker/indexer-api': 0.1.6
       '@statewalker/indexer-core': 0.1.4
-      '@statewalker/indexer-fulltext': 0.1.6
+      '@statewalker/indexer-fulltext': 0.1.7
       '@statewalker/indexer-mem': 0.1.5
       minisearch: 7.2.0
 
@@ -4825,10 +4825,10 @@ snapshots:
     dependencies:
       '@statewalker/indexer-api': 0.1.6
       '@statewalker/indexer-core': 0.1.4
-      '@statewalker/indexer-vector': 0.1.6
+      '@statewalker/indexer-vector': 0.1.7
       '@uwdata/flechette': 2.8.0
 
-  '@statewalker/indexer-vector@0.1.6':
+  '@statewalker/indexer-vector@0.1.7':
     dependencies:
       '@statewalker/indexer-api': 0.1.6
 
